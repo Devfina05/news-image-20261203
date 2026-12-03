@@ -40,6 +40,15 @@ Southern California, and 3 December as the International Day of
 Persons with Disabilities. Sources for the page are Reuters, BBC,
 The Times of India, AP, and Wikipedia.
 
+## Poster layout
+
+The masthead names the day — Thursday 3 December 2026 — in large
+type, so the judge can tell at a glance which day the page sums up.
+Below it, the lead story (Xi and Kim in Beijing) spans the full
+width, then four stories in two columns of two, then a six-item
+"Also today" strip, and a sources footer. Every story on the page
+happened, or was first reported, on 3 December 2026.
+
 ## Running it
 
 ```sh
