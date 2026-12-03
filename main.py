@@ -248,12 +248,12 @@ class Poster:
     def also_today(self, y):
         """Six short items in a bulleted strip near the foot."""
         self.pen.text((MARGIN, y), "ALSO TODAY", font=sans_bold(20), fill=NAVY)
-        y += 36
+        y += 32
         bullet = sans_bold(18)
         for item in ALSO_TODAY:
             self.pen.text((MARGIN, y), "▪", font=bullet, fill=CRIMSON)
             y = self.paragraph(MARGIN + 22, y - 2, PAGE - MARGIN - 62,
-                               item, sans(18), INK, leading=7) + 6
+                               item, sans(18), INK, leading=5) + 3
         return y
 
     def footer(self):
