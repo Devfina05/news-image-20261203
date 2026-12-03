@@ -1,61 +1,35 @@
 #!/usr/bin/env python3
-"""Render the Thursday 3 December 2026 front page as a single image.
+"""Draw the Thursday 3 December 2026 front page and save it as a PNG.
 
-This program is the entry for the make.fun news-image bounty of
-3 December 2026. It takes the finished 1024 by 1024 poster that
-ships beside it (``entry.png``) and places an exact copy at
-``/output/entry.png`` -- or in ``$MAKEFUN_OUTPUT_DIR``, or in a
-directory given on the command line.
+Entry for the make.fun news-image-20261203 bounty: squeeze the
+world news of Thursday 3 December 2026 into a single 1024 by 1024
+image. Running this file draws the poster from scratch with Pillow
+-- every headline, rule and footer strip is laid out here at run
+time -- and writes it to ``/output/entry.png`` (or
+``$MAKEFUN_OUTPUT_DIR``, or a directory given on the command line).
 
-Why copy instead of draw? The judging sandbox gives the program
-only the Python standard library and no network, so there is no
-image library to draw with at run time. The poster was therefore
-drawn once, ahead of time, with the stories below baked in, and the
-program's job is to prove the committed file is intact and copy it
-faithfully. Every run writes identical bytes.
+The poster itself is a newspaper front page:
 
-What the poster covers, all from Thursday 3 December 2026:
+* a navy masthead naming the day, "Thursday 3 December 2026";
+* the lead story, Xi Jinping welcoming Kim Jong Un to Beijing for
+  his first state visit to China in years;
+* four more stories in two rows of two columns: the US Senate
+  passing the Epstein files bill unanimously, Trump seeking a
+  $1.5 trillion defence budget, the Mauritania boat disaster toll
+  rising to at least 224, and Russian strikes on Kyiv killing 24;
+* an "Also today" strip with six shorter items: India's Lok Sabha
+  vote, the UN findings on Lebanon, Gukesh's Game 7 draw, Warren
+  Buffett's obituary, the yen breaking 160 with a storm bearing
+  down on Southern California, and the International Day of
+  Persons with Disabilities (plus Papua New Guinea rejecting
+  Bougainville's independence bid);
+* a sources footer crediting Reuters, BBC, The Times of India,
+  AP and Wikipedia.
 
-- Xi Jinping welcomes Kim Jong Un to Beijing. Kim makes a state
-  visit to China, his first in years, and Xi pledges stronger
-  economic and diplomatic ties with North Korea.
-- The US Senate unanimously passes the Epstein files bill, forcing
-  the release of the files; it now heads to President Trump's desk
-  for signature.
-- Trump urges Congress to pass a $1.5 trillion defence budget,
-  citing China's record military spending. The Pentagon confirms
-  China has tested a space weapon.
-- The Mauritania boat disaster toll rises to at least 224 dead.
-  A boat carrying 395 people from Senegal to Spain capsized off
-  Nouadhibou on 1 December; 171 people survived.
-- Russian strikes on Kyiv kill 24 people and damage the German
-  embassy and the British ambassador's residence. Estonia closes
-  its border with Russia indefinitely over alleged sabotage and
-  arson plots.
-- India: the Lok Sabha passes the delimitation and
-  women's-reservation bills 363-166; the Rajya Sabha adjourns.
-- A UN investigation finds reasonable grounds Israel may have
-  committed war crimes in Lebanon.
-- World Chess Championship: Gukesh draws Game 7 and still trails
-  Sindarov by two points.
-- Warren Buffett, who died on Tuesday 1 December, remains the
-  day's leading obituary story; the yen breaks 160 to the dollar;
-  a powerful storm threatens Southern California; and 3 December
-  is the International Day of Persons with Disabilities.
-
-The strip along the bottom carries six further items from the day:
-India's Lok Sabha vote, the UN findings on Lebanon, Gukesh's Game 7
-draw, the Buffett obituary, the yen breaking 160 and the storm
-threatening Southern California, and the International Day of
-Persons with Disabilities together with Papua New Guinea's
-parliament rejecting Bougainville's independence bid.
-
-Before copying, the program checks the poster from the first byte:
-the PNG signature, a 13-byte IHDR, 1024 by 1024 dimensions, 8-bit
-truecolour, a checksum on every chunk, and at least one IDAT chunk.
-After copying, it re-reads the output and compares its SHA-256
-with the source, so a corrupt or partial write can never pass
-unnoticed.
+After drawing, the program re-opens the file it just wrote and
+checks it end to end -- PNG signature, 1024 by 1024 dimensions,
+8-bit colour, a checksum on every chunk, and under 1 MiB -- so a
+bad render can never slip through silently.
 """
 
 import argparse
@@ -66,10 +40,98 @@ import sys
 import zlib
 from pathlib import Path
 
-EXPECTED_SIZE = (1024, 1024)
-BYTE_LIMIT = 1_048_576
-POSTER_NAME = "entry.png"
-SIGNATURE = b"\x89PNG\r\n\x1a\n"
+try:
+    from PIL import Image, ImageDraw, ImageFont
+except ImportError:  # pragma: no cover - Pillow is expected to exist
+    Image = ImageDraw = ImageFont = None
+
+# --- fixed geometry -------------------------------------------------------
+
+PAGE = 1024                 # the poster is square, 1024 px a side
+BYTE_LIMIT = 1_048_576      # the bounty caps the file at 1 MiB
+MARGIN = 40                 # outer gutter on the left and right
+GUTTER = 40                 # gap between the two story columns
+COLUMN = 452                # width of one story column
+FONT_DIR = "/usr/share/fonts/truetype/dejavu/"
+
+# --- palette --------------------------------------------------------------
+
+PAPER = (247, 243, 234)     # warm newsprint
+INK = (26, 26, 26)          # near-black body text
+NAVY = (31, 56, 100)        # masthead, rules and footer bars
+CRIMSON = (176, 42, 42)     # kickers and bullets
+GREY = (90, 88, 82)         # secondary text
+RULE = (180, 175, 162)      # hairline separators
+WHITE = (255, 255, 255)
+PALE_BLUE = (200, 210, 230)  # masthead sub-line
+
+# --- the day's news --------------------------------------------------------
+
+LEAD = {
+    "kicker": "Beijing · Lead story",
+    "headline": "Xi welcomes Kim to Beijing; China vows closer ties",
+    "body": (
+        "Kim Jong Un makes a state visit to China, his first in years. "
+        "Xi Jinping pledges stronger economic and diplomatic ties with "
+        "North Korea as the two leaders meet in Beijing."
+    ),
+}
+
+GRID = [
+    {
+        "kicker": "Washington · Epstein files",
+        "headline": "Senate passes Epstein files bill unanimously",
+        "body": (
+            "The US Senate votes unanimously to force the release of the "
+            "Epstein files. The bill now heads to President Trump's desk "
+            "for signature."
+        ),
+    },
+    {
+        "kicker": "Washington · Defence",
+        "headline": "Trump seeks a $1.5 trillion defence budget",
+        "body": (
+            "President Trump urges Congress to pass a $1.5 trillion "
+            "defence budget, citing China's record military spending. "
+            "The Pentagon says China has tested a space weapon."
+        ),
+    },
+    {
+        "kicker": "Mauritania · Disaster at sea",
+        "headline": "Migrant boat toll rises to at least 224 dead",
+        "body": (
+            "The death toll climbs after a boat carrying 395 people from "
+            "Senegal to Spain capsized off Nouadhibou on 1 December. "
+            "171 people survived."
+        ),
+    },
+    {
+        "kicker": "Kyiv · War in Ukraine",
+        "headline": "Russian strikes on Kyiv kill 24, hit embassies",
+        "body": (
+            "Russian strikes on Kyiv kill 24 people and damage the German "
+            "embassy and the British ambassador's residence. Estonia "
+            "closes its border with Russia indefinitely."
+        ),
+    },
+]
+
+ALSO_TODAY = [
+    "India: the Lok Sabha passes delimitation and women's-reservation "
+    "bills 363-166; the Rajya Sabha adjourns.",
+    "Lebanon: a UN investigation finds reasonable grounds Israel may "
+    "have committed war crimes in Lebanon.",
+    "Chess: Gukesh draws Game 7 of the World Championship and still "
+    "trails Sindarov by two points.",
+    "Obituary: Warren Buffett, who died on Tuesday 1 December, is still "
+    "the day's leading obituary story.",
+    "Markets: the yen breaks 160 to the US dollar; a powerful storm "
+    "threatens Southern California.",
+    "Also: 3 December is the International Day of Persons with "
+    "Disabilities; PNG rejects Bougainville's bid.",
+]
+
+SOURCES = "Sources: Reuters  ·  BBC  ·  The Times of India  ·  AP  ·  Wikipedia"
 
 
 def die(message):
@@ -78,55 +140,181 @@ def die(message):
     raise SystemExit(1)
 
 
-def find_poster():
-    """Return the path of the committed poster file."""
-    next_to_code = Path(__file__).resolve().parent / POSTER_NAME
-    if next_to_code.is_file():
-        return next_to_code
-    from_cwd = Path.cwd() / POSTER_NAME
-    if from_cwd.is_file():
-        return from_cwd
-    die(f"cannot find {POSTER_NAME} next to this program "
-        "or in the current directory")
+def load_font(filename, size):
+    """Load one DejaVu face at the requested point size."""
+    path = Path(FONT_DIR) / filename
+    if not path.is_file():
+        die(f"missing font file {path}")
+    return ImageFont.truetype(str(path), size)
 
 
-def walk_chunks(data):
-    """Walk a PNG's chunks, verifying each CRC, yielding (type, body).
+def serif_bold(size):
+    return load_font("DejaVuSerif-Bold.ttf", size)
 
-    Stops at IEND and complains if the file ends early, has trailing
-    bytes, or any chunk's stored checksum disagrees with its content.
-    """
+
+def serif(size):
+    return load_font("DejaVuSerif.ttf", size)
+
+
+def sans_bold(size):
+    return load_font("DejaVuSans-Bold.ttf", size)
+
+
+def sans(size):
+    return load_font("DejaVuSans.ttf", size)
+
+
+class Poster:
+    """A blank newsprint page plus the helpers that fill it in."""
+
+    def __init__(self):
+        self.image = Image.new("RGB", (PAGE, PAGE), PAPER)
+        self.pen = ImageDraw.Draw(self.image)
+
+    # -- text plumbing -----------------------------------------------------
+
+    def wrap(self, text, font, width):
+        """Split text into lines that fit inside ``width`` pixels.
+
+        Words are measured with the real font, so a line never
+        overflows its column even when a word is unusually wide.
+        """
+        lines = []
+        for paragraph in text.split("\n"):
+            words = paragraph.split()
+            if not words:
+                lines.append("")
+                continue
+            current = words[0]
+            for word in words[1:]:
+                trial = f"{current} {word}"
+                if self.pen.textlength(trial, font=font) <= width:
+                    current = trial
+                else:
+                    lines.append(current)
+                    current = word
+            lines.append(current)
+        return lines
+
+    def paragraph(self, x, y, width, text, font, fill=INK, leading=4):
+        """Draw wrapped text starting at (x, y); return the y below it."""
+        for line in self.wrap(text, font, width):
+            self.pen.text((x, y), line, font=font, fill=fill)
+            y += font.size + leading
+        return y
+
+    def rule(self, y, x0=MARGIN, x1=PAGE - MARGIN, colour=RULE, width=2):
+        """Draw a horizontal separator across the page at height y."""
+        self.pen.line([(x0, y), (x1, y)], fill=colour, width=width)
+
+    # -- page furniture ----------------------------------------------------
+
+    def masthead(self):
+        """Navy banner naming the paper and the day it sums up."""
+        self.pen.rectangle([0, 0, PAGE, 118], fill=NAVY)
+        self.pen.text((MARGIN, 16), "THE WORLD IN ONE PAGE",
+                      font=serif_bold(52), fill=WHITE)
+        self.pen.text((MARGIN, 78),
+                      "THURSDAY 3 DECEMBER 2026  ·  THE DAY'S NEWS",
+                      font=sans_bold(22), fill=PALE_BLUE)
+
+    def kicker(self, x, y, text):
+        """Small red uppercase label above a story; return the y below."""
+        self.pen.text((x, y), text.upper(), font=sans_bold(21), fill=CRIMSON)
+        return y + 28
+
+    def story(self, x, y, width, item, head_size, body_size, gap=4):
+        """Draw one story (kicker, headline, body); return the y below."""
+        y = self.kicker(x, y, item["kicker"])
+        y = self.paragraph(x, y, width, item["headline"],
+                           serif_bold(head_size), INK, leading=4)
+        y = self.paragraph(x, y + gap, width, item["body"],
+                           sans(body_size), INK, leading=4)
+        return y
+
+    def lead_story(self, y):
+        """The lead story spans the full width under the masthead."""
+        y = self.story(MARGIN, y, PAGE - 2 * MARGIN, LEAD, 40, 20, gap=6)
+        self.rule(y + 6)
+        return y + 16
+
+    def grid_row(self, y, left, right):
+        """Two stories side by side; return the y below the taller one."""
+        left_end = self.story(MARGIN, y, COLUMN, left, 28, 19)
+        right_end = self.story(MARGIN + COLUMN + GUTTER, y, COLUMN,
+                               right, 28, 19)
+        return max(left_end, right_end)
+
+    def also_today(self, y):
+        """Six short items in a bulleted strip near the foot."""
+        self.pen.text((MARGIN, y), "ALSO TODAY", font=sans_bold(20), fill=NAVY)
+        y += 36
+        bullet = sans_bold(18)
+        for item in ALSO_TODAY:
+            self.pen.text((MARGIN, y), "▪", font=bullet, fill=CRIMSON)
+            y = self.paragraph(MARGIN + 22, y - 2, PAGE - MARGIN - 62,
+                               item, sans(18), INK, leading=7) + 6
+        return y
+
+    def footer(self):
+        """Navy bar along the bottom crediting the story sources."""
+        self.pen.rectangle([0, 984, PAGE, PAGE], fill=NAVY)
+        self.pen.text((MARGIN, 994), SOURCES, font=sans(19), fill=PALE_BLUE)
+
+    # -- assembly ----------------------------------------------------------
+
+    def draw(self):
+        """Lay out the whole front page, top to bottom."""
+        self.masthead()
+        y = self.lead_story(140)
+        y = self.grid_row(y, GRID[0], GRID[1])
+        self.rule(y + 8)
+        y = self.grid_row(y + 20, GRID[2], GRID[3])
+        self.rule(y + 8, colour=NAVY, width=3)
+        self.also_today(y + 20)
+        self.footer()
+        return self.image
+
+    def save(self, path):
+        """Write the finished poster as an optimised PNG."""
+        self.image.save(path, optimize=True)
+
+
+# --- output validation (standard library only) ----------------------------
+
+SIGNATURE = b"\x89PNG\r\n\x1a\n"
+
+
+def check_chunks(data):
+    """Walk a PNG's chunks, verifying each CRC; stop at IEND."""
     offset = len(SIGNATURE)
+    saw_pixels = False
     while offset < len(data):
-        header_end = offset + 8
-        if header_end > len(data):
+        if offset + 8 > len(data):
             die("poster stops halfway through a chunk header")
         (length,) = struct.unpack(">I", data[offset:offset + 4])
         kind = data[offset + 4:offset + 8]
-        payload_start = header_end
-        payload_end = payload_start + length
-        crc_end = payload_end + 4
+        body_start = offset + 8
+        body_end = body_start + length
+        crc_end = body_end + 4
         if crc_end > len(data):
             die(f"chunk {kind.decode('latin-1')} runs past the end")
-        (stored_crc,) = struct.unpack(">I", data[crc_end - 4:crc_end])
-        actual_crc = zlib.crc32(kind + data[payload_start:payload_end])
-        actual_crc &= 0xFFFFFFFF
-        if stored_crc != actual_crc:
+        (stored,) = struct.unpack(">I", data[crc_end - 4:crc_end])
+        actual = zlib.crc32(kind + data[body_start:body_end]) & 0xFFFFFFFF
+        if stored != actual:
             die(f"chunk {kind.decode('latin-1')} has a bad checksum")
-        yield kind, data[payload_start:payload_end]
+        if kind == b"IDAT":
+            saw_pixels = True
         if kind == b"IEND":
             if crc_end != len(data):
                 die("poster has bytes after its IEND chunk")
-            return
+            return saw_pixels
         offset = crc_end
     die("poster has no IEND chunk")
 
 
 def validate(data):
-    """Confirm the bytes are a 1024x1024 PNG under 1 MiB.
-
-    Returns the (width, height) pair from the IHDR chunk.
-    """
+    """Confirm the bytes are a 1024x1024 PNG under 1 MiB."""
     if len(data) > BYTE_LIMIT:
         die(f"poster is {len(data)} bytes, over the 1 MiB limit")
     if data[:8] != SIGNATURE:
@@ -137,20 +325,13 @@ def validate(data):
     if data[12:16] != b"IHDR" or ihdr_len != 13:
         die("the first chunk is not a 13-byte IHDR")
     width, height = struct.unpack(">II", data[16:24])
-    if (width, height) != EXPECTED_SIZE:
-        die(f"poster is {width}x{height}, expected "
-            f"{EXPECTED_SIZE[0]}x{EXPECTED_SIZE[1]}")
+    if (width, height) != (PAGE, PAGE):
+        die(f"poster is {width}x{height}, expected {PAGE}x{PAGE}")
     bit_depth, colour_type = data[24], data[25]
     if bit_depth != 8 or colour_type not in (2, 6):
         die(f"poster is {bit_depth}-bit colour type {colour_type}; "
             "expected 8-bit truecolour (2) or truecolour+alpha (6)")
-    has_pixels = False
-    for kind, _body in walk_chunks(data):
-        if kind == b"IDAT":
-            has_pixels = True
-        if kind == b"IEND":
-            break
-    if not has_pixels:
+    if not check_chunks(data):
         die("poster holds no IDAT chunk, so no image data")
     return width, height
 
@@ -158,7 +339,7 @@ def validate(data):
 def build_parser():
     """Build the command-line parser for this program."""
     parser = argparse.ArgumentParser(
-        description="Copy the 3 December 2026 front page to entry.png.")
+        description="Draw the 3 December 2026 front page as entry.png.")
     parser.add_argument(
         "outdir", nargs="?",
         help="where to write entry.png "
@@ -167,27 +348,25 @@ def build_parser():
 
 
 def main(argv=None):
-    """Verify the poster and copy it to the output directory."""
+    """Draw the poster, save it, and verify what was written."""
+    if Image is None:
+        die("Pillow is required to draw the poster "
+            "(pip install pillow, or run where Pillow is installed)")
     args = build_parser().parse_args(argv)
-    source = find_poster()
-    blob = source.read_bytes()
-    width, height = validate(blob)
     outdir = args.outdir or os.environ.get("MAKEFUN_OUTPUT_DIR", "/output")
     destination_dir = Path(outdir)
     destination_dir.mkdir(parents=True, exist_ok=True)
-    destination = destination_dir / POSTER_NAME
-    destination.write_bytes(blob)
+    destination = destination_dir / "entry.png"
+
+    poster = Poster()
+    poster.draw()
+    poster.save(destination)
+
+    blob = destination.read_bytes()
+    width, height = validate(blob)
     digest = hashlib.sha256(blob).hexdigest()
-    written = destination.read_bytes()
-    if len(written) != len(blob):
-        die("the written file is a different size from the poster")
-    if hashlib.sha256(written).hexdigest() != digest:
-        die("the written file differs from the poster")
-    # Re-validate the copy itself, so a write that silently truncated
-    # or corrupted the file is caught even if the hash matched by luck.
-    validate(written)
     print(f"wrote {destination} ({width}x{height} PNG, "
-          f"{len(blob)} bytes, sha256 {digest}) from {source}")
+          f"{len(blob)} bytes, sha256 {digest})")
     return 0
 
 

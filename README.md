@@ -1,53 +1,66 @@
-# Thursday 3 December 2026, in one picture
+# One picture, one day: Thursday 3 December 2026
 
 [![make.fun · news-image-20261203](https://make.fun/badge/news-image-20261203.svg)](https://make.fun/bounty/news-image-20261203?utm_source=github&utm_medium=readme&utm_campaign=news-image-20261203)
 [![rank](https://make.fun/badge/news-image-20261203/Devfina05/news-image-20261203/rank.svg)](https://make.fun/bounty/news-image-20261203/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=news-image-20261203)
 [![reward](https://make.fun/badge/news-image-20261203/Devfina05/news-image-20261203/reward.svg)](https://make.fun/bounty/news-image-20261203?utm_source=github&utm_medium=readme&utm_campaign=news-image-20261203)
 
-This is an entry for make.fun's **news-image-20261203** bounty: pack
-the whole world's news from Thursday 3 December 2026 into one
-1024x1024 image. The bounty shares $100 in USDC among the top 50
-entries — $20 for first place, $12 for second, $6 for third — and
-entries close at 2026-12-05T00:00:00Z.
+An entry for make.fun's **news-image-20261203** bounty: sum up all
+of Thursday 3 December 2026's world news in a single 1024x1024
+image. The bounty pays $100 in USDC across the top 50 entries
+($20 for first, $12 for second, $6 for third), and entries close
+at 2026-12-05T00:00:00Z.
 
-## Inside the poster
+## What the picture shows
 
-The headline story is Xi Jinping welcoming Kim Jong Un to Beijing.
-Kim makes a state visit to China, his first in years, and Xi
-pledges stronger economic and diplomatic ties with North Korea.
-The rest of the page:
+The front page opens with the day's biggest story: Xi Jinping
+welcoming Kim Jong Un to Beijing. Kim's state visit is his first
+to China in years, and Xi promises tighter economic and
+diplomatic ties with North Korea.
 
-- **The Epstein files bill passes unanimously** in the US Senate,
-  forcing the release of the files; it now heads to President
-  Trump's desk for signature.
-- **Trump seeks a $1.5 trillion defence budget**, citing China's
-  record military spending, as the Pentagon confirms China has
+Four more stories fill the middle of the page, two to a row:
+
+- **Washington — the Epstein files bill.** The US Senate votes
+  unanimously to force the files out into the open. The bill now
+  goes to President Trump's desk to be signed.
+- **Washington — the defence budget.** Trump presses Congress
+  for a $1.5 trillion defence budget, pointing to China's record
+  military spending, while the Pentagon confirms China has
   tested a space weapon.
-- **The Mauritania boat disaster toll rises to at least 224**,
-  after a boat carrying 395 people from Senegal to Spain capsized
-  off Nouadhibou on 1 December; 171 people survived.
-- **Russian strikes on Kyiv kill 24** and damage the German
-  embassy and the British ambassador's residence, while Estonia
-  closes its border with Russia indefinitely.
+- **Mauritania — a disaster at sea.** The toll from the boat that
+  capsized off Nouadhibou on 1 December, carrying 395 people
+  from Senegal to Spain, climbs to at least 224 dead. 171 people
+  survived.
+- **Kyiv — the war in Ukraine.** Russian strikes kill 24 people
+  and damage the German embassy and the British ambassador's
+  residence. Estonia shuts its border with Russia indefinitely,
+  citing alleged sabotage and arson plots.
 
-Six short items run along the bottom: India's Lok Sabha passing the
-delimitation and women's-reservation bills 363-166, the UN
-investigation finding reasonable grounds Israel may have committed
-war crimes in Lebanon, Gukesh drawing Game 7 of the World Chess
-Championship, Warren Buffett's obituary (he died on 1 December),
-the yen breaking 160 to the dollar with a storm threatening
-Southern California, and 3 December as the International Day of
-Persons with Disabilities. Sources for the page are Reuters, BBC,
-The Times of India, AP, and Wikipedia.
+Along the bottom, an "Also today" strip carries six shorter
+items: India's Lok Sabha passing the delimitation and
+women's-reservation bills 363–166; a UN investigation finding
+reasonable grounds that Israel may have committed war crimes in
+Lebanon; Gukesh drawing Game 7 of the World Chess Championship
+and still trailing Sindarov by two points; the obituary of Warren
+Buffett, who died on Tuesday 1 December; the yen breaking 160 to
+the dollar while a powerful storm threatens Southern California;
+and 3 December as the International Day of Persons with
+Disabilities, alongside Papua New Guinea's parliament rejecting
+Bougainville's independence bid.
 
-## Poster layout
+The stories come from Reuters, BBC, The Times of India, AP and
+Wikipedia, and every one of them happened — or was first
+reported — on 3 December 2026.
 
-The masthead names the day — Thursday 3 December 2026 — in large
-type, so the judge can tell at a glance which day the page sums up.
-Below it, the lead story (Xi and Kim in Beijing) spans the full
-width, then four stories in two columns of two, then a six-item
-"Also today" strip, and a sources footer. Every story on the page
-happened, or was first reported, on 3 December 2026.
+## How the page is put together
+
+A navy masthead names the day in large type, so anyone glancing
+at the image knows at once which day it sums up. Under it, the
+lead story runs the full width of the page, then the four
+middle stories sit in two columns of two, separated by hairline
+rules. The six-item strip and a sources footer close the page.
+The look is a newspaper front page: warm newsprint background,
+serif headlines, small red kickers labelling each story's place
+and subject.
 
 ## Running it
 
@@ -57,11 +70,13 @@ python3 main.py out        # or out/entry.png
 MAKEFUN_OUTPUT_DIR=out python3 main.py
 ```
 
-Only the Python standard library is used. The program checks the
-shipped `entry.png` end to end — PNG signature, 1024x1024 size,
-8-bit truecolour, a checksum on every chunk — copies it to the
-output folder, then re-reads the copy and compares SHA-256 hashes
-so a bad write is caught. Run it twice and the bytes are identical.
+The program needs Pillow (`pip install pillow`) plus the DejaVu
+fonts that ship with most Linux systems. It draws the poster
+from scratch on every run — nothing is copied from a pre-made
+image — then re-opens the file it just wrote and checks it end
+to end: PNG signature, 1024x1024 size, 8-bit colour, a checksum
+on every chunk, and under the 1 MiB limit. A render that fails
+any of those checks stops the run instead of writing a bad file.
 
 ---
 
