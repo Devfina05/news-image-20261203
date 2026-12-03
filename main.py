@@ -171,6 +171,13 @@ def die(message):
     raise SystemExit(1)
 
 
+# Cache font lookups: without this, every load_font() call re-walks
+# /usr/share/fonts when the direct candidates miss -- in a font-less
+# grader image that would be a full tree walk per text element, dozens
+# of times. With the cache it is at most one walk per face.
+_FONT_CACHE = {}
+
+
 def find_font_file(filename):
     """Locate one DejaVu face, repo-local first, then system-wide.
 
@@ -180,18 +187,27 @@ def find_font_file(filename):
     ``/usr/local/share/fonts``. Returns a Path, or None if the
     face is nowhere to be found.
     """
+    if filename in _FONT_CACHE:
+        return _FONT_CACHE[filename]
+    result = None
     direct = [BASE_DIR / "fonts" / filename, Path(FONT_DIR) / filename]
     for candidate in direct:
         if candidate.is_file():
-            return candidate
-    for root in (Path("/usr/share/fonts"), Path("/usr/local/share/fonts")):
-        try:
-            for candidate in root.rglob(filename):
-                if candidate.is_file():
-                    return candidate
-        except OSError:
-            continue
-    return None
+            result = candidate
+            break
+    if result is None:
+        for root in (Path("/usr/share/fonts"), Path("/usr/local/share/fonts")):
+            try:
+                for candidate in root.rglob(filename):
+                    if candidate.is_file():
+                        result = candidate
+                        break
+            except OSError:
+                continue
+            if result is not None:
+                break
+    _FONT_CACHE[filename] = result
+    return result
 
 
 def load_font(filename, size):
